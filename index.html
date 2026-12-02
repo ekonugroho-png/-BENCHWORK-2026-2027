@@ -848,6 +848,12 @@ input{font-family:inherit;outline:none}
   .sidebar-footer{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   .hamburger{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   body.sidebar-open{overflow:hidden}
+  /* FIX UTAMA: #app (z-index:1) membuat "stacking context" sehingga overlay gelap
+     (di luar #app) menutupi menu dan menangkap semua klik. Hilangkan z-index di HP
+     agar menu (z-index:100) berada di atas overlay (z-index:99). */
+  #app{z-index:auto}
+  .sidebar-overlay{z-index:99}
+  #sidebar{z-index:100}
 }
 </style>
 </head>
