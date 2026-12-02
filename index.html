@@ -175,6 +175,10 @@ input{font-family:inherit;outline:none}
 .search-result-item .sr-cat{font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px}
 .search-result-item .sr-title{color:var(--text-primary);margin-top:2px}
 .topbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.visitor-badge{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-secondary);font-size:13px;white-space:nowrap}
+.visitor-badge i{color:var(--accent)}
+.visitor-badge b{color:var(--text-primary);font-family:'Space Grotesk',sans-serif;font-size:15px}
+@media(max-width:560px){.visitor-badge .vb-label{display:none}}
 .theme-toggle{
   width:36px;height:36px;border-radius:8px;background:var(--bg-card);
   border:1px solid var(--border);color:var(--text-secondary);
@@ -871,6 +875,7 @@ input{font-family:inherit;outline:none}
         <div class="search-results" id="searchResults"></div>
       </div>
       <div class="topbar-actions">
+        <div class="visitor-badge" id="visitorBadge" title="Jumlah pengunjung (mahasiswa) yang sudah membuka web ini"><i class="fa-solid fa-users"></i><b id="visitorCount">–</b><span class="vb-label">pengunjung</span></div>
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme"><i class="fa-solid fa-moon"></i></button>
       </div>
     </header>
@@ -3845,6 +3850,64 @@ function expandBenchWork3D() {
   if (frame.requestFullscreen) frame.requestFullscreen();
   else if (frame.webkitRequestFullscreen) frame.webkitRequestFullscreen();
 }
+</script>
+<script>
+/* ================================================================
+   PENGHITUNG PENGUNJUNG
+   COUNTER_MODE:
+     'global' = total dari semua HP/laptop (lewat API gratis)
+     'local'  = hanya di browser masing-masing (localStorage, tanpa API)
+   Ganti COUNTER_KEY dengan nama unik milik Anda (huruf/angka/-/_ , min 3 karakter)
+   ================================================================ */
+(function () {
+  var COUNTER_MODE = 'global';
+  var COUNTER_KEY  = 'atmi-benchwork-guide-visitors';
+  var API_BASE     = 'https://countapi.mileshilliard.com/api/v1';
+  var UNIQUE_PER_DEVICE = true; /* true: 1 perangkat dihitung 1x. false: tiap kunjungan dihitung */
+
+  var el = document.getElementById('visitorCount');
+  if (!el) return;
+  var LS_COUNTED = 'bw_counted_' + COUNTER_KEY;
+  var LS_CACHE   = 'bw_cache_' + COUNTER_KEY;
+
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+  function show(n){
+    var num = Number(n);
+    el.textContent = isFinite(num) ? num.toLocaleString('id-ID') : '–';
+  }
+
+  function runLocal(){
+    var n = parseInt(lsGet(LS_CACHE) || '0', 10) || 0;
+    if (!UNIQUE_PER_DEVICE || !lsGet(LS_COUNTED)) { n += 1; lsSet(LS_CACHE, String(n)); lsSet(LS_COUNTED, '1'); }
+    show(n);
+  }
+
+  function runGlobal(){
+    var cached = lsGet(LS_CACHE);
+    if (cached) show(cached);
+    var already = UNIQUE_PER_DEVICE && lsGet(LS_COUNTED);
+    var url = API_BASE + '/' + (already ? 'get' : 'hit') + '/' + encodeURIComponent(COUNTER_KEY);
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 8000);
+    fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(d){
+        clearTimeout(timer);
+        var v = d && (d.value !== undefined ? d.value : d.count);
+        if (v === undefined) throw new Error('format');
+        lsSet(LS_CACHE, String(v));
+        if (!already) lsSet(LS_COUNTED, '1');
+        show(v);
+      })
+      .catch(function(){
+        clearTimeout(timer);
+        if (!cached) { el.textContent = '–'; }  /* API tidak terjangkau: tampilkan nilai terakhir jika ada */
+      });
+  }
+
+  if (COUNTER_MODE === 'local') runLocal(); else runGlobal();
+})();
 </script>
 </body>
 </html>
